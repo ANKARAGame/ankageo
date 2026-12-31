@@ -35,6 +35,8 @@ async function yolla(x, z) { state = 'bekle'; $('semt').hidden = false; const t 
 let basladi = false;
 // ziyaret sayacı olayı; sayaç yüklenmediyse sessizce geçilir
 const say = (yol, ad) => { try { window.goatcounter?.count?.({ path: 'ankageo-' + yol, title: ad, event: true }); } catch { /* oyun sürer */ } };
+// oynama süresi: Oyna'dan sonra, duraklatılmamış ve sekme öndeyken geçen süre; her eşik bir kez bildirilir
+let oynanan = 0; const ESIK = [1, 5, 15, 30], sureSay = s => { if (!basladi || state === 'pause' || state === 'bekle' || document.hidden) return; oynanan += Math.min(s, 1); if (oynanan >= ESIK[0] * 60) { const d = ESIK.shift(); say(d + 'dk', `Ankageo: ${d} dakika oynadı`); } };
 async function begin(cont) {
   if (basladi) return; basladi = true; say('oyna', 'Ankageo: Oyna’ya bastı'); A.start();
   const P = G.player; M.birak(); $('toast').hidden = true; if (cont && saved) { G.money = saved.money || 0; Object.assign(S.istat, saved.istat || {}); S.ilk = saved.ilk !== false; A.radio.i = saved.radio || 0; A.setMute(!!saved.mute); if (saved.gfx != null) { level = saved.gfx; manualQ = true; applyQ(); } if (saved.isaret && inMap(...saved.isaret)) Y.yol.hedef = { x: saved.isaret[0], z: saved.isaret[1] };
@@ -113,7 +115,7 @@ function frame(dt) {
 }
 const tmpV = new T.Vector3(); const NOI = { thr: 0, steer: 0 };
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (state === 'pause' || state === 'isler' || state === 'sonuc' || state === 'bekle' || window.__manual) return; const dt = clamp(raw, .001, .06); frame(dt); draw();
+  requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; sureSay(raw); if (state === 'pause' || state === 'isler' || state === 'sonuc' || state === 'bekle' || window.__manual) return; const dt = clamp(raw, .001, .06); frame(dt); draw();
   // akıcılık düşerse çözünürlüğü azalt
   if (raw < .2) { slow = lerp(slow || .016, raw, .03); if (++frames > 90) fpsA[level] = 1 / slow; if (frames > 120) { if (slow > .027 && !manualQ && level > 0) { level--; applyQ(); } else if (slow > .027 && qual > (manualQ ? .75 : .55) && !(manualQ && level === 2)) { qual -= .15; frames = 0; resize(); } else if (slow < .0175 && qual < 1 && !touch && frames > 900) { qual = Math.min(1, qual + .15); frames = 0; resize(); } } }
 }
