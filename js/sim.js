@@ -5,7 +5,7 @@ import { SEA, altta, world, hit, blocked, ground, land, surface, knock, lightSta
 import { at, proj, edgesNear, pedNear, edgeAt, onDeck, inMap, endOf, startOf, legal, turnOf, pickRandom, pickToward, lanes, cls, slope, MAP } from './harita.js';
 export { pickRandom, pickToward };
 import { smash, fix, hinge, stepLoose, gone, setHooks } from './hasar.js';
-import { SEAT, SPEC, PAINT, carModel, human, pose } from './models.js';
+import { SEAT, zemin, SPEC, PAINT, carModel, human, pose } from './models.js';
 
 export const G = {
   cars: [], peds: [], money: 0, night: 0, time: 0, dt: 0, shake: 0, traffic: 18, crowd: 26, ev: {}, noSpawn: false,
@@ -56,7 +56,9 @@ export class Car {
     const ox = this.x, oz = this.z; this.x += this.vx * dt; this.z += this.vz * dt;
     // dikey
     const g = ground(this.x, this.z, this.y), py = this.y, water = g < -1.7;
-    if (g - this.y > .75 && !water) { this.x = ox; this.z = oz; const imp = this.speed; this.vx *= -.3; this.vz *= -.3; if (imp > 4) this.crash(imp); }
+    if (g - this.y > .75 && !water) { // yüksek basamak duvar sayılır: boş yöne bakıp yanından kayar, yalnız karşıdan gelen hız çarpar
+      let nx = 0, nz = 0; for (let i = 0; i < 8; i++) { const a = i * PI / 4, e = Math.sin(a), f = Math.cos(a); if (ground(ox + e * .9, oz + f * .9, py) - py < .75) { nx += e; nz += f; } } const l = hyp(nx, nz); if (l < .1) { nx = -s * Math.sign(vf || 1); nz = -c * Math.sign(vf || 1); } else { nx /= l; nz /= l; }
+      const v = this.vx * nx + this.vz * nz; this.x = ox; this.z = oz; if (v < 0) { this.vx -= nx * v * 1.25; this.vz -= nz * v * 1.25; if (v < -4) this.crash(-v); } const x = ox + this.vx * dt + nx * .02, z = oz + this.vz * dt + nz * .02; if (ground(x, z, py) - py < .75) { this.x = x; this.z = z; this.y = ground(x, z, py); } }
     else if (this.sink || (water && this.y < SEA + .4)) { if (!this.sink) { this.sink = .01; for (let i = 0; i < 20; i++) puff(this.x + rnd(-1, 1), SEA + .2, this.z + rnd(-1, 1), { s: 3, up: 4, l: .8, r: .8, c: [.85, .95, 1], a: .7, g: 9 }); G.sfx('splash', this); } this.sink += dt; this.vx *= Math.exp(-2 * dt); this.vz *= Math.exp(-2 * dt); this.y = Math.max(-5.5, this.y - dt * (this.sink < 1.2 ? .5 : 1.3)); this.hp = Math.min(this.hp, 1); this.air = false; }
     else if (this.y > g + .12 || (this.air && this.vy > 0)) { this.air = true; this.vy -= 17 * dt; this.y += this.vy * dt; if (this.y <= g && !water) { const f = -this.vy; this.y = g; this.air = false; this.vy = 0; if (f > 5) { this.damage((f - 5) * 2.2); G.sfx('land', this); if (this === G.player.car) G.shake = Math.max(G.shake, .25); } } }
     else { this.vy = clamp((g - py) / Math.max(dt, .001), -8, 9); if (g > py + .12 && Math.abs(vf) < 25 && g - py < .2) this.vy = 0; this.y = g; this.air = false; }
@@ -78,7 +80,7 @@ export class Car {
   // direksiyondaki kişi: yalnız yakındayken çizilir
   sit(dt) {
     const u = this.o.userData, P = G.player, me = P?.car === this, C = G.cam.position, d = hyp(this.x - C.x, this.z - C.z), want = (this.o.visible = me || d > (this.s.L > 4 ? 0 : 2.3) || C.y > this.y + 2.6, u.setLod(me || d < 22 ? 0 : d < 60 ? 1 : 2), true) && (me || this.driver && this.driver !== 'player' && d < 62); if (this.sat && (!want || (me ? this.sat !== P.o : this.sat === P.o))) this.unseat(); if (!want) return;
-    if (!this.sat) { const o = this.sat = me ? P.o : human(this.type === 'police' ? 'polis' : this.face ||= undefined), q = o.userData, k = o.scale.x, S = SEAT[this.type]; o.visible = true; q.wheel = [.32 / k, .5 / k, .185 / k]; u.body.add(o); o.rotation.set(0, 0, 0); o.position.set(.37, S[0] - q.rig.hip * k, S[1]); o.userData.gnd = null; pose(o, 1, 0, 'drive'); }
+    if (!this.sat) { const o = this.sat = me ? P.o : human(this.type === 'police' ? 'polis' : this.face ||= undefined), q = o.userData, k = o.scale.x, S = SEAT[this.type]; o.visible = true; q.wheel = [.32 / k, .5 / k, .185 / k]; q.kat = (S[0] - zemin(this.type)) / k; u.body.add(o); o.rotation.set(0, 0, 0); o.position.set(.37, S[0] - q.rig.hip * k, S[1]); o.userData.gnd = null; pose(o, 1, 0, 'drive'); }
     const q = this.sat.userData; q.setLod(d < 9 ? 0 : d < 24 ? 1 : 2); q.steer = damp(q.steer || 0, clamp(-(this.sa || 0) * -2.6, -1.5, 1.5), 12, dt); u.sr.rotation.z = q.steer; if (d > 34 && !me) return; q.gas = this.thr; q.shake = clamp(this.speed / 40); if (me) { q.gz = clamp(angDiff(G.yaw - this.h), -1, 1) * .45; } pose(this.sat, dt, this.vf * .0, 'drive');
   }
   unseat() { const o = this.sat; if (!o) return; this.sat = null; o.removeFromParent(); if (o === G.player.o) { o.userData.gz = undefined; G.scene.add(o); o.userData.lh = null; } else o.userData.dispose(); }
@@ -130,7 +132,9 @@ function trafficAI(c, dt) {
 /* ================= insanlar ================= */
 class Actor {
   constructor(outfit, x, z, y) { this.o = human(outfit); this.o.rotation.order = 'YXZ'; this.x = x; this.z = z; this.y = ground(x, z, y); this.h = rnd(-PI, PI); this.v = 0; G.scene.add(this.o); }
-  move(dx, dz, sp, dt, face) { const u = this.o.userData; this.v = damp(this.v, sp, sp > this.v ? 7 : 11, dt); if (this.v < .04) this.v = 0; if (face != null) { this.h += angDiff(face - this.h) * (1 - Math.exp(-20 * dt)); if (sp > 0) { const l = hyp(dx, dz) || 1; this.wx = damp(this.wx ?? dx / l, dx / l, 12, dt); this.wz = damp(this.wz ?? dz / l, dz / l, 12, dt); } const s = Math.sin(this.h), c = Math.cos(this.h), wx = this.wx ?? s, wz = this.wz ?? c; this.x += wx * this.v * dt; this.z += wz * this.v * dt; u.dir = [wx * c - wz * s, wx * s + wz * c]; } else { if (sp > 0) this.h += angDiff(Math.atan2(dx, dz) - this.h) * (1 - Math.exp(-10 * dt)); this.x += Math.sin(this.h) * this.v * dt; this.z += Math.cos(this.h) * this.v * dt; u.dir = null; this.wx = Math.sin(this.h); this.wz = Math.cos(this.h); } const k = hit(this.x, this.z, .32, this.y); if (k) { this.x += k.nx * k.d; this.z += k.nz * k.d; this.bump = k; } else this.bump = null; }
+  // park etmiş ya da yavaş arabaların içinden geçilmez
+  offCars() { for (const c of G.cars) { if (Math.abs(c.x - this.x) + Math.abs(c.z - this.z) > c.s.L + c.s.w + 2 || Math.abs(c.y - this.y) > 1.6) continue; const s = Math.sin(c.h), k = Math.cos(c.h), dx = this.x - c.x, dz = this.z - c.z, f = clamp(dx * s + dz * k, -c.s.L + .8, c.s.L - .8), ex = dx - s * f, ez = dz - k * f, l = hyp(ex, ez) || .01, R = c.s.w + .32; if (l < R) { this.x += ex / l * (R - l); this.z += ez / l * (R - l); this.bump = { nx: ex / l, nz: ez / l }; } } }
+  move(dx, dz, sp, dt, face) { const u = this.o.userData; this.v = damp(this.v, sp, sp > this.v ? 7 : 11, dt); if (this.v < .04) this.v = 0; if (face != null) { this.h += angDiff(face - this.h) * (1 - Math.exp(-20 * dt)); if (sp > 0) { const l = hyp(dx, dz) || 1; this.wx = damp(this.wx ?? dx / l, dx / l, 12, dt); this.wz = damp(this.wz ?? dz / l, dz / l, 12, dt); } const s = Math.sin(this.h), c = Math.cos(this.h), wx = this.wx ?? s, wz = this.wz ?? c; this.x += wx * this.v * dt; this.z += wz * this.v * dt; u.dir = [wx * c - wz * s, wx * s + wz * c]; } else { if (sp > 0) this.h += angDiff(Math.atan2(dx, dz) - this.h) * (1 - Math.exp(-10 * dt)); this.x += Math.sin(this.h) * this.v * dt; this.z += Math.cos(this.h) * this.v * dt; u.dir = null; this.wx = Math.sin(this.h); this.wz = Math.cos(this.h); } const k = hit(this.x, this.z, .32, this.y); if (k) { this.x += k.nx * k.d; this.z += k.nz * k.d; this.bump = k; } else this.bump = null; this.offCars(); }
   tick(dt, kind) {
     const ud = this.o.userData; if (dt > 0) { ud.turn = damp(ud.turn || 0, clamp(angDiff(this.h - (this.lh ?? this.h)) / dt, -8, 8), 10, dt); this.lh = this.h; } ud.air = Math.min(1, Math.max(0, this.y - ground(this.x, this.z, this.y)) * 2);
     const g = Math.max(ground(this.x, this.z, this.y), SEA - .9);
@@ -210,8 +214,10 @@ export class Player {
 /* ================= döngü ================= */
 export function init(scene, cam) { G.scene = scene; G.cam = cam; initFx(scene); setHooks({ puff, sfx: (...a) => G.sfx(...a) }); }
 export function boot() { G.boot = true; for (let i = 0; i < 16; i++) { spT = 0; spawner(1); } G.boot = false; }
+// yayalar birbirinin içinden geçmez: karşılaşınca sağa kayarak yol verirler
+function aralik() { const A = G.peds; for (let i = 0; i < A.length; i++) { const p = A[i]; if (p.down > 0) continue; for (let j = i + 1; j < A.length; j++) { const q = A[j], x = q.x - p.x, z = q.z - p.z; if (x > .5 || x < -.5 || z > .5 || z < -.5 || q.down > 0 || Math.abs(p.y - q.y) > 1) continue; const l = hyp(x, z) || .01; if (l >= .5) continue; const d = (.5 - l) * .5, nx = x / l, nz = z / l, m = (o, s) => { if (o.stay) return; o.x += s * (nx * d - nz * d * .6); o.z += s * (nz * d + nx * d * .6); }; m(p, -1); m(q, 1); } } }
 export function step(dt, I) {
   G.time += dt; G.dt = dt; spawner(dt); G.player.step(dt, I);
   for (const c of [...G.cars]) { if (c.driver === 'npc' && !c.ai) trafficAI(c, dt); if (c.hp < 35 && !c.sink && Math.random() < dt * 9) puff(c.x + Math.sin(c.h) * 1.4, c.y + .9, c.z + Math.cos(c.h) * 1.4, { l: 1.6, r: .6, up: 1.6, a: .35, c: [.6, .6, .6] }); c.step(dt); c.sit(dt); if (c.dmg) hinge(c, dt, c.o.visible && c.o.userData.near); }
-  carPairs(); stepLoose(dt, G.player); { const P = G.player, c = P.car; P.x = c.x; P.z = c.z; P.y = c.y; P.h = c.h; c.o.position.x = c.x; c.o.position.z = c.z; } for (const p of [...G.peds]) p.step(dt); kacin(dt); sitters(dt); fxStep(dt); G.shake = Math.max(0, G.shake - dt * 1.6);
+  carPairs(); stepLoose(dt, G.player); { const P = G.player, c = P.car; P.x = c.x; P.z = c.z; P.y = c.y; P.h = c.h; c.o.position.x = c.x; c.o.position.z = c.z; } for (const p of [...G.peds]) p.step(dt); aralik(); kacin(dt); sitters(dt); fxStep(dt); G.shake = Math.max(0, G.shake - dt * 1.6);
 }
