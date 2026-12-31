@@ -57,7 +57,7 @@ THE SOFTWARE.
 
 Ziyaret sayacı
 
-Kaç kişinin oynadığını görmek için GoatCounter (https://www.goatcounter.com) kullanılıyor. Sayfanın açılması, Oyna düğmesine basılması, işin tamamlanması ve oynama süresinin 1, 5, 15 ve 30 dakikayı geçmesi sayılır. Çerez kullanılmaz.
+Kaç kişinin oynadığını görmek için GoatCounter (https://www.goatcounter.com) kullanılıyor. Sayfanın açılması, Oyna düğmesine basılması, işin tamamlanması ve oynama süresinin 1, 5, 15, 30, 60 ve 120 dakikayı geçmesi sayılır. Çerez kullanılmaz.
 
 Kurumlar ve kurgu
 
