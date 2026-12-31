@@ -35,10 +35,12 @@ async function yolla(x, z) { state = 'bekle'; $('semt').hidden = false; const t 
 let basladi = false;
 // ziyaret sayacı olayı; sayaç yüklenmediyse sessizce geçilir
 const say = (yol, ad) => { try { window.goatcounter?.count?.({ path: 'ankageo-' + yol, title: ad, event: true }); } catch { /* oyun sürer */ } };
+// bu tarayıcıda ilk kez oynayan: yalnız "sayıldı" işareti tutulur, kimlik üretilmez. Sayaç yüklenmediyse ya da işaret saklanamıyorsa sayılmaz
+const yeniOyuncu = () => { try { const k = 'ankageo-sayildi'; if (!window.goatcounter?.count || localStorage.getItem(k)) return; localStorage.setItem(k, '1'); if (localStorage.getItem(k)) say('yeni-oyuncu', 'Ankageo: yeni oyuncu'); } catch { /* oyun sürer */ } };
 // oynama süresi: Oyna'dan sonra, duraklatılmamış ve sekme öndeyken geçen süre; her eşik bir kez bildirilir
 let oynanan = 0; const ESIK = [1, 5, 15, 30, 60, 120], sureSay = s => { if (!basladi || state === 'pause' || state === 'bekle' || document.hidden) return; oynanan += Math.min(s, 1); if (oynanan >= ESIK[0] * 60) { const d = ESIK.shift(); say(d + 'dk', `Ankageo: ${d} dakika oynadı`); } };
 async function begin(cont) {
-  if (basladi) return; basladi = true; say('oyna', 'Ankageo: Oyna’ya bastı'); A.start();
+  if (basladi) return; basladi = true; say('oyna', 'Ankageo: Oyna’ya bastı'); yeniOyuncu(); A.start();
   const P = G.player; M.birak(); $('toast').hidden = true; if (cont && saved) { G.money = saved.money || 0; Object.assign(S.istat, saved.istat || {}); S.ilk = saved.ilk !== false; A.radio.i = saved.radio || 0; A.setMute(!!saved.mute); if (saved.gfx != null) { level = saved.gfx; manualQ = true; applyQ(); } if (saved.isaret && inMap(...saved.isaret)) Y.yol.hedef = { x: saved.isaret[0], z: saved.isaret[1] };
     if (saved.x != null && inMap(saved.x, saved.z, 3)) { await yolla(saved.x, saved.z); P.koy(...serit(saved.x, saved.z, saved.h)); P.car.hp = clamp(saved.hp || 100, 20, 100); Sim.boot(); } if (saved.is) M.yukle(saved.is); }
   else { G.money = 0; P.koy(...HOME); P.onar(); }
