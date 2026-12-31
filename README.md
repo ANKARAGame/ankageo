@@ -6,7 +6,7 @@ Kurumlardan çekim işi al, haritada sarı görünen yolların üstünden geç, 
 
 **Oyna:** https://ankageo.angaracity.com/
 
-Kurulum gerekmez. Bilgisayarda klavye ve fareyle, telefonda dokunmatik düğmelerle oynanır. Oyun yavaş çalışırsa duraklatma ekranından grafik ayarını düşür. Aynı ekrandaki Mevsim ayarı kışı açar.
+Kurulum gerekmez. Bilgisayarda klavye ve fareyle, telefonda dokunmatik düğmelerle oynanır: yalnız o an gereken düğmeler görünür, iş almak için ekrandaki öneriye dokunursun, çubuğu ileri itmek de gaz verir. Oyun yavaş çalışırsa duraklatma ekranından grafik ayarını düşür. Aynı ekrandaki Mevsim ayarı kışı açar.
 
 ## Tuşlar
 

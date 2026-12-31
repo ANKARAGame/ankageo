@@ -159,8 +159,9 @@ export function carModel(type, color, glow) {
   return o;
 }
 /* ---------- insanlar: ayrı dosyalardan yüklenen gerçekçi karakterler ---------- */
+// modeli henüz inmemiş kişi yerine sıradan bir yaya gelir
 const OZEL = { surucu: 1, polis: 1 }, BOY = { surucu: 1.78, polis: 1.83, m1: 1.83, m2: 1.79, m3: 1.72, m4: 1.76, m5: 1.75, f1: 1.71, f2: 1.69, f3: 1.65, f4: 1.64, f5: 1.6 }, WALKERS = ['m1', 'm2', 'm3', 'm4', 'm5', 'f1', 'f2', 'f3', 'f4', 'f5'];
 const TINTS = { m1: ['#ffffff', '#e2b08a', '#8fb0c9', '#7f9a72', '#c96f5c', '#4a4d54'], m4: ['#ffffff', '#c9b49a', '#9fb7c4', '#c98d7d'], m5: ['#ffffff', '#c8b9a5', '#a9b3a0'], f1: ['#ffffff', '#ffc7b0', '#d8ffe0'], f4: ['#ffffff', '#8fd0e8', '#c9e29a'], f2: ['#ffffff', '#ffd2a8'] }; let last = '';
 export function human(k) {
-  if (!k) { const A = WALKERS.filter(n => n !== last && ready(n)); k = last = pick(A.length ? A : ['m1', 'f1'].filter(ready)); } const h = BOY[k] * (OZEL[k] ? 1 : .97 + Math.random() * .06), o = person(k, { tint: TINTS[k] ? pick(TINTS[k]) : '#ffffff', scale: 1 }); o.scale.setScalar(h / o.userData.tall); return o;
+  if (!k || !ready(k)) { const A = WALKERS.filter(n => n !== last && ready(n)); k = last = pick(A.length ? A : ['m1', 'f1'].filter(ready)); } const h = BOY[k] * (OZEL[k] ? 1 : .97 + Math.random() * .06), o = person(k, { tint: TINTS[k] ? pick(TINTS[k]) : '#ffffff', scale: 1 }); o.scale.setScalar(h / o.userData.tall); return o;
 }
