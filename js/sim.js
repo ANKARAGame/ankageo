@@ -6,6 +6,7 @@ import { at, proj, edgesNear, pedNear, edgeAt, onDeck, inMap, endOf, startOf, le
 export { pickRandom, pickToward };
 import { smash, fix, hinge, stepLoose, gone, setHooks } from './hasar.js';
 import { SEAT, zemin, SPEC, PAINT, carModel, human, pose } from './models.js';
+import { ready } from './insan.js';
 
 export const G = {
   cars: [], peds: [], money: 0, night: 0, time: 0, dt: 0, shake: 0, traffic: 18, crowd: 26, ev: {}, noSpawn: false,
@@ -123,9 +124,11 @@ function ahead(c) { // önündeki engele göre güvenli hız
   c.blockP = false; for (const o of G.cars) if (o !== c && !(o.driver && Math.cos(o.h - c.h) < -.6 && Math.abs((o.x - c.x) * -k + (o.z - c.z) * s) > 1.3) && Math.abs(o.x - c.x) + Math.abs(o.z - c.z) < 40) { const same = Math.cos(o.h - c.h), par = !o.driver && Math.abs(o.vf) < .2; test(o.x, o.z, par ? 1.5 : 1.9, Math.max(0, o.vf * same) * .85, o === P.car, (o.s.L - 2.25) * Math.abs(same), o.y); }
   for (const o of G.peds) test(o.x, o.z, 1.7, 0, false, 0, o.y); return v;
 }
+// uzun süre önü kapalı kalan araba birkaç saniye engeli yok sayıp sıyrılır; oyuncunun üstüne sürmez
+function sikis(c, dt) { c.idle = Math.abs(c.vf) < .5 ? (c.idle || 0) + dt : 0; if (c.idle > 15 && !c.blockP) { c.gec = 4; c.idle = 0; } c.gec = Math.max(0, (c.gec || 0) - dt); return c.gec > 0; }
 function trafficAI(c, dt) {
   if (c.panic > 0) c.panic -= dt; if (c.wait > 0 && !(c.panic > 0)) { c.wait -= dt; c.thr = 0; c.hb = true; return; } const p = c.panic > 0; c.nerve = c.nerve || rnd(9, 13.5);
-  if (Math.abs(c.vf) < .5) { c.idle = (c.idle || 0) + dt; } else c.idle = 0; const ig = c.idle > 15; if (c.idle > 19) c.idle = 0;
+  const ig = sikis(c, dt);
   navDrive(c, { speed: p ? 21 : c.nerve, corner: p ? 9 : 5.5, lights: !p && !ig, avoid: p || ig ? null : ahead, pick: pickRandom }, dt); if (c.blockP && c.idle > 1.5 && Math.random() < dt * .7) G.sfx('horn', c);
 }
 
@@ -196,7 +199,7 @@ let spT = 0;
 function spawner(dt) {
   spT -= dt; if (spT > 0) return; spT = .25; const P = G.player; G.cam.getWorldDirection(camDir); let tr = 0;
   for (const c of [...G.cars]) { const d = hyp(c.x - P.x, c.z - P.z); if (c.keep || c === P.car) continue; if (c.driver === 'npc') tr++; const lim = c.spot ? 150 : 190; if (d > lim || ((c.bozuk || c.sink > 5) && d > 60 && !visible(c.x, c.z))) c.remove(); }
-  if (!G.noSpawn) for (let k = 0; k < 2 && tr < G.traffic; k++) { const e = spawnEdge(G.boot ? 25 : 60, 165); if (!e) break; const c = new Car(e.nav.e.w > 5 && e.nav.e.L > 45 && Math.random() < .3 ? (Math.random() < .42 && G.cars.filter(c => c.type === 'otobus').length < 3 ? 'otobus' : 'dolmus') : pick(MIX), e.x, e.z, e.h); c.driver = 'npc'; c.nav = e.nav; c.lk = e.lk; c.vx = Math.sin(e.h) * 8; c.vz = Math.cos(e.h) * 8; tr++; }
+  if (!G.noSpawn) for (let k = 0; k < 2 && tr < G.traffic; k++) { const e = spawnEdge(G.boot ? 25 : 60, 165); if (!e) break; const c = new Car(e.nav.e.w > 5 && e.nav.e.L > 45 && Math.random() < .3 ? (Math.random() < .42 && G.cars.filter(c => c.type === 'otobus').length < 3 ? 'otobus' : 'dolmus') : pick(ready('polis') ? MIX : MIX.slice(0, -1)), e.x, e.z, e.h); c.driver = 'npc'; c.nav = e.nav; c.lk = e.lk; c.vx = Math.sin(e.h) * 8; c.vz = Math.cos(e.h) * 8; tr++; }
   for (const s of world.parking) { if (s.car || s.used) continue; const d = hyp(s.x - P.x, s.z - P.z); if (d < 125 && (d > 60 || G.boot) && G.cars.length < 46 && !G.cars.some(c => hyp(c.x - s.x, c.z - s.z) < 6)) { s.type ||= s.t || pick(MIX.slice(0, 11)); s.color ||= pick(PAINT); const c = new Car(s.type, s.x, s.z, s.h, s.type === 'taxi' || s.t ? null : s.color); c.spot = s; s.car = c; } }
   for (const p of [...G.peds]) if (!p.stay) { const d = hyp(p.x - P.x, p.z - P.z); if (d > 95) p.remove(); }
   for (let k = 0; k < 8 && G.peds.length < G.crowd; k++) { const a = Math.random() * 7, r = rnd(G.boot ? 8 : 38, 85), x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r; const yp = pedNear(x, z, 16), A = yp.length && Math.random() < .75 ? yp : edgesNear(x, z, 26); if (!A.length) continue; const e = pick(A); if (!e.ped && (e.c === 'service' || e.L < 24 || e.k)) continue; const q0 = proj(e, x, z), q = at(e, 1, clamp(q0.t, 6, e.L - 6)), o = e.ped ? rnd(-2.6, 2.6) : (Math.random() < .5 ? -1 : 1) * (e.w + 1.8), px = q.x - q.dz * o, pz = q.z + q.dx * o; if (!inMap(px, pz, 4) || cls(px, pz) === 0 || hit(px, pz, .5) || (!G.boot && visible(px, pz) && hyp(px - P.x, pz - P.z) < 60 && !blocked(G.cam.position.x, G.cam.position.z, px, pz))) continue; new Ped(px, pz); }
