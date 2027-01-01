@@ -98,11 +98,11 @@ function applyQ() {
 // yaz ya da kış: kar bütün malzemelerde tek uniformla açılır, gök, ışık ve ağaç dalları değişir
 function mevsim(v) { KAR.x = v; document.body.classList.toggle('kis', !!v); W.world.kisAgac(v); sky.kis(v); golge?.sifirla(); if (scene.fog) scene.fog.density = QL[level].fog * (v ? 1.3 : 1); }
 function showQ() { document.querySelectorAll('#mevsim button').forEach((b, i) => b.setAttribute('aria-pressed', i === KAR.x)); document.querySelectorAll('#gfx button').forEach((b, i) => b.setAttribute('aria-pressed', i === level)); $('gfxd').textContent = QL[level].d; $('gfxf').textContent = fpsA[level] ? `Bu ayarda ölçülen akıcılık: saniyede ${Math.round(fpsA[level])} kare` : 'Akıcılığı görmek için bu ayarla biraz oyna'; if (state === 'pause') { W.world.update(G.time, 0, sky.night); sky.update(hour, G.time, sky.sky.position); draw(); const c = $('gfxp'); c.getContext('2d').drawImage(renderer.domElement, 0, 0, c.width, c.height); } }
-/* Düşük ve Orta: sahne kenar yumuşatmalı ara hedefe çizilip ekrana kopyalanır. Örnek sayısını tarayıcı değil oyun seçer: gömülü kartta 2, ötekilerde 4.
-   Yüksek'in kendi hedefi zaten yumuşatılmış, tuvalin ikinci kez yumuşatılması boşa giderdi. isXRRenderTarget: renkler ekrana çizilir gibi işlensin */
+/* Düşük ve Orta: sahne kenar yumuşatmalı ara hedefe çizilip ekrana kopyalanır. Tuvalin kendisi yumuşatılmaz:
+   Yüksek'in kendi hedefi zaten yumuşatılmış, ikinci kez yumuşatmak boşa giderdi. isXRRenderTarget: renkler ekrana çizilir gibi işlensin */
 let duz = null;
 function duzCiz() {
-  const w = renderer.domElement.width, h = renderer.domElement.height, gl = renderer.getContext(); if (!duz) { duz = new T.WebGLRenderTarget(w, h, { samples: zayif ? 2 : 4, resolveDepthBuffer: false }); duz.isXRRenderTarget = true; duz.texture.colorSpace = T.SRGBColorSpace; duz.texture.internalFormat = 'RGBA8'; } duz.setSize(w, h); duz.scissorTest = renderer.getScissorTest(); if (duz.scissorTest) renderer.getScissor(duz.scissor);
+  const w = renderer.domElement.width, h = renderer.domElement.height, gl = renderer.getContext(); if (!duz) { duz = new T.WebGLRenderTarget(w, h, { samples: 4, resolveDepthBuffer: false }); duz.isXRRenderTarget = true; duz.texture.colorSpace = T.SRGBColorSpace; duz.texture.internalFormat = 'RGBA8'; } duz.setSize(w, h); duz.scissorTest = renderer.getScissorTest(); if (duz.scissorTest) renderer.getScissor(duz.scissor);
   renderer.setRenderTarget(duz); renderer.render(scene, cam); renderer.setRenderTarget(null);
   const f = renderer.properties.get(duz).__webglFramebuffer; renderer.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.disable(gl.SCISSOR_TEST); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
 }
