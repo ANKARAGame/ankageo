@@ -5,6 +5,7 @@ import { SEA, altta, world, hit, blocked, ground, land, surface, knock, lightSta
 import { at, proj, edgesNear, pedNear, edgeAt, onDeck, inMap, endOf, startOf, legal, turnOf, pickRandom, pickToward, lanes, cls, slope, MAP } from './harita.js';
 export { pickRandom, pickToward };
 import { smash, fix, hinge, stepLoose, gone, setHooks } from './hasar.js';
+import { tutamak, kaskTak, kaskCikar, PEG } from './moto.js';
 import { SEAT, zemin, SPEC, PAINT, carModel, human, pose } from './models.js';
 import { ready } from './insan.js';
 
@@ -37,9 +38,9 @@ export class Car {
     this.color = color || (type === 'taxi' ? '#ffc21a' : type === 'dolmus' ? '#dfe5ea' : type === 'otobus' ? pick(['#c0161d', '#c0161d', '#1d5fa8']) : type === 'police' ? '#f3f5f7' : pick(PAINT)); this.o = carModel(type, this.color, world.glow); this.o.rotation.order = 'YXZ'; G.scene.add(this.o); G.cars.push(this); this.sync(0);
   }
   get speed() { return hyp(this.vx, this.vz); }
-  // oyuncunun aracı yolda kalır, trafikteki araç durur; patlama yok
+  // oyuncunun aracı yolda kalır, trafikteki araç durur; patlama yok. Motosiklet itilir ama devrilmez, sürücüsü düşmez
   damage(d) {
-    const P = G.player, me = P?.car === this; if (this.bozuk || d <= 0) return; this.hp = Math.max(me ? 0 : 5, this.hp - d * (me ? .3 : 1));
+    const P = G.player, me = P?.car === this; if (this.bozuk || d <= 0 || this.s.iki) return; this.hp = Math.max(me ? 0 : 5, this.hp - d * (me ? .3 : 1));
     if (me && this.hp <= 0) { this.bozuk = true; G.emit('bozuldu'); } else if (!me && this.hp <= 5) { this.bozuk = true; this.driver = null; this.unseat(); }
   }
   step(dt) {
@@ -50,7 +51,7 @@ export class Car {
       let thr = on ? this.thr : 0; const hb = this.hb || !this.driver;
       if (thr > 0) vf += (vf < -.5 ? buz ? 10 : 20 : sp.acc * (buz ? .75 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, vf) / (sp.vmax * (soft < 1 ? .55 : 1)), 1.6))) * thr * dt; else if (thr < 0) vf += (vf > .6 ? buz ? -10.5 : -21 : -sp.acc * .6 * Math.max(0, 1 + vf / 11)) * -thr * dt;
       vf *= Math.exp(-(.06 + (soft < 1 ? .35 : 0) + (thr ? 0 : .28)) * dt); if (hb) vf = vf > 0 ? Math.max(0, vf - (buz ? 5 : 8) * dt) : Math.min(0, vf + (buz ? 5 : 8) * dt); if (!on && Math.abs(vf) < .25) vf = 0;
-      vr *= Math.exp(-(hb && this.driver ? buz ? .9 : 1.5 : buz ? sp.grip * .42 : sp.grip) * soft * dt); const k = clamp(Math.abs(vf) / sp.vmax * 1.25); this.st = damp(this.st, on ? this.steer : 0, 9, dt); const sa = this.st * lerp(.62, .085, Math.sqrt(k)) * (hb ? 1.7 : 1); this.sa = sa;
+      vr *= Math.exp(-(hb && this.driver ? buz ? .9 : 1.5 : buz ? sp.grip * .42 : sp.grip) * soft * dt); const k = clamp(Math.abs(vf) / sp.vmax * 1.25); this.st = damp(this.st, on ? this.steer : 0, 9, dt); let sa = this.st * lerp(.62, .085, Math.sqrt(k)) * (hb ? 1.7 : 1); if (sp.iki) sa = clamp(sa, -1, 1) * Math.min(1, Math.atan((buz ? 13 : hb ? 28 : 20) * sp.wb / (vf * vf + 1)) / (Math.abs(sa) + .001)); this.sa = sa;
       this.h -= vf / sp.wb * Math.tan(sa) * dt; this.h += this.av * dt; this.av *= Math.exp(-4 * dt);
     } else this.h += this.av * dt;
     this.vx = s * vf - c * vr; this.vz = c * vf + s * vr; this.vf = vf; this.vr = vr;
@@ -68,23 +69,31 @@ export class Car {
     for (const f of e > 2 ? [e, e / 2, 0, -e / 2, -e] : [e, 0, -e]) { const px = this.x + s * f, pz = this.z + c * f, k = hit(px, pz, sp.w, this.y); if (!k) continue; const v = this.vx * k.nx + this.vz * k.nz; if (k.o.prop && this.speed > 4) { knock(k.o, this.vx, this.vz); this.vx *= .86; this.vz *= .86; sparks(px, this.y + .5, pz, 5); this.damage(2); G.sfx('hit', this, .5); continue; } this.x += k.nx * k.d; this.z += k.nz * k.d; if (v < 0) { this.vx -= k.nx * v * 1.25; this.vz -= k.nz * v * 1.25; const tx = s * f, tz = c * f; this.av += clamp((tz * -k.nx * v - tx * -k.nz * v) * .16, -3, 3); this.vx *= .985; this.vz *= .985; if (v < -3) this.crash(-v, px - k.nx * sp.w, pz - k.nz * sp.w); } }
     // iz
     const slip = Math.abs(vr), sk = !this.air && surf !== 'kum' && (slip > 3.2 || (this.hb && Math.abs(vf) > 5)); this.slip = sk ? Math.min(1, slip / 9 + .25) * (buz ? .3 : 1) : 0;
-    if (sk) { for (const q of [-1, 1]) { const rx = this.x - s * 1.3 - c * q * .75, rz = this.z - c * 1.3 + s * q * .75, L = q < 0 ? 'k0' : 'k1'; if (this[L]) skidQuad(this[L][0], this[L][1], rx, rz, this.y); this[L] = [rx, rz]; if (Math.random() < dt * 22) puff(rx, this.y + .2, rz, buz ? { l: .7, r: .5, a: .4, c: [.93, .95, .98] } : { l: .8, r: .7, a: .28, c: [.75, .75, .78] }); } } else this.k0 = this.k1 = null;
+    if (sk) { const ar = sp.iki ? .68 : 1.3; for (const q of sp.iki ? [0] : [-1, 1]) { const rx = this.x - s * ar - c * q * .75, rz = this.z - c * ar + s * q * .75, L = q < 0 ? 'k0' : 'k1'; if (this[L]) skidQuad(this[L][0], this[L][1], rx, rz, this.y); this[L] = [rx, rz]; if (Math.random() < dt * 22) puff(rx, this.y + .2, rz, buz ? { l: .7, r: .5, a: .4, c: [.93, .95, .98] } : { l: .8, r: .7, a: .28, c: [.75, .75, .78] }); } } else this.k0 = this.k1 = null;
     if (surf === 'kum' && Math.abs(vf) > 7 && Math.random() < dt * 25) puff(this.x - s * 1.6, this.y + .2, this.z - c * 1.6, { l: .9, r: .9, a: .35, c: buz ? [.93, .95, .98] : [.85, .72, .5] });
-    const acc = (vf - v0) / Math.max(dt, .004); this.pitch = damp(this.pitch, clamp(-acc * .0045, -.06, .06), 7, dt); this.roll = damp(this.roll, clamp(-(this.sa || 0) * vf * .02, -.075, .075), 7, dt); this.wrot += vf / sp.wr * dt; this.sync(dt);
+    const acc = (vf - v0) / Math.max(dt, .004); this.pitch = damp(this.pitch, sp.iki ? clamp(-acc * .008, -.16, .09) : clamp(-acc * .0045, -.06, .06), 7, dt); this.roll = damp(this.roll, clamp(-(this.sa || 0) * vf * .02, -.075, .075), 7, dt); this.wrot += vf / sp.wr * dt; this.sync(dt);
   }
   crash(v, px = this.x + Math.sin(this.h) * this.s.L, pz = this.z + Math.cos(this.h) * this.s.L) { smash(this, v, px, pz); this.damage(Math.max(0, v - 4) * 1.5); if (v > 4) { sparks(px, this.y + .6, pz, Math.min(16, v | 0)); G.sfx('hit', this, clamp(v / 18)); } if (this === G.player.car) { G.shake = Math.max(G.shake, clamp(v / 30, 0, .7)); } }
+  // iki tekerde duruş: virajda içe yatar, sürücüsüzken ayaklığa yaslanır
+  denge(dt) {
+    const o = this.o, u = o.userData, q = .7, s = Math.sin(this.h), c = Math.cos(this.h); let tp = clamp(-this.vy * .035, -.35, .35); if (!this.air) { const a = ground(this.x + s * q, this.z + c * q, this.y), b = ground(this.x - s * q, this.z - c * q, this.y); tp = Math.abs(a - b) < 1 ? -Math.atan2(a - b, q * 2) : 0; }
+    const bos = !this.driver, sa = this.sa || 0, yas = bos ? -.17 : this.air ? 0 : clamp(Math.atan(this.vf * this.vf * Math.tan(sa) / this.s.wb / 20), -.85, .85) - .05 * clamp(1 - Math.abs(this.vf) / 2);
+    this.lean = damp(this.lean ?? yas, yas, 8, dt); this.tilt = damp(this.tilt || 0, this.sink ? .35 : tp, 9, dt); this.gid = damp(this.gid || 0, bos ? .45 : -sa * lerp(.9, .5, clamp(Math.abs(this.vf) / 12)), 12, dt);
+    o.position.set(this.x, this.y, this.z); o.rotation.set(this.tilt, this.h, 0); u.body.position.y = Math.abs(Math.sin(this.pitch)) * .7; u.body.rotation.set(this.pitch, 0, this.lean); u.catal.rotation.y = this.gid; for (const w of u.wheels) w.children[0].rotation.x = this.wrot; u.ayak.visible = bos;
+  }
   sync(dt) {
-    const o = this.o, u = o.userData, s = Math.sin(this.h), c = Math.cos(this.h); let tp = 0; if (!this.air) { const a = ground(this.x + s * 1.3, this.z + c * 1.3, this.y), b = ground(this.x - s * 1.3, this.z - c * 1.3, this.y); if (Math.abs(a - b) < 1.6) tp = -Math.atan2(a - b, 2.6); const e = onDeck(this.x, this.z, this.y) ? [0, 1, 0] : slope(this.x, this.z); this.lean = damp(this.lean || 0, Math.asin(clamp((-e[0] * c + e[2] * s), -.3, .3)), 6, dt); } else if (this.air) tp = clamp(-this.vy * .035, -.35, .35);
-    this.tilt = damp(this.tilt || 0, this.sink ? .35 : tp, 9, dt); o.position.set(this.x, this.y, this.z); o.rotation.set(this.tilt, this.h, this.lean || 0); u.body.rotation.set(this.pitch, 0, this.roll); u.wheels.forEach((w, i) => { w.rotation.set(0, i < 2 ? -(this.sa || 0) : 0, 0); w.children[0].rotation.x = this.wrot; });
+    const o = this.o, u = o.userData; if (this.s.iki) this.denge(dt); else { const s = Math.sin(this.h), c = Math.cos(this.h); let tp = 0; if (!this.air) { const a = ground(this.x + s * 1.3, this.z + c * 1.3, this.y), b = ground(this.x - s * 1.3, this.z - c * 1.3, this.y); if (Math.abs(a - b) < 1.6) tp = -Math.atan2(a - b, 2.6); const e = onDeck(this.x, this.z, this.y) ? [0, 1, 0] : slope(this.x, this.z); this.lean = damp(this.lean || 0, Math.asin(clamp((-e[0] * c + e[2] * s), -.3, .3)), 6, dt); } else if (this.air) tp = clamp(-this.vy * .035, -.35, .35);
+    this.tilt = damp(this.tilt || 0, this.sink ? .35 : tp, 9, dt); o.position.set(this.x, this.y, this.z); o.rotation.set(this.tilt, this.h, this.lean || 0); u.body.rotation.set(this.pitch, 0, this.roll); u.wheels.forEach((w, i) => { w.rotation.set(0, i < 2 ? -(this.sa || 0) : 0, 0); w.children[0].rotation.x = this.wrot; }); }
     const lit = this.driver && !this.bozuk && !this.sink, nt = G.night > .35; u.U.uHead.value = lit && nt ? 1 : 0; u.U.uTail.value = lit && (this.thr < 0 || this.hb) ? 5 : lit && nt ? 1.1 : .04; u.beam.visible = !!(lit && nt);
   }
   // direksiyondaki kişi: yalnız yakındayken çizilir
   sit(dt) {
-    const u = this.o.userData, P = G.player, me = P?.car === this, C = G.cam.position, d = hyp(this.x - C.x, this.z - C.z), want = (this.o.visible = me || d > (this.s.L > 4 ? 0 : 2.3) || C.y > this.y + 2.6, u.setLod(me || d < 22 ? 0 : d < 60 ? 1 : 2), true) && (me || this.driver && this.driver !== 'player' && d < 62); if (this.sat && (!want || (me ? this.sat !== P.o : this.sat === P.o))) this.unseat(); if (!want) return;
-    if (!this.sat) { const o = this.sat = me ? P.o : human(this.type === 'police' ? 'polis' : this.face ||= undefined), q = o.userData, k = o.scale.x, S = SEAT[this.type]; o.visible = true; q.wheel = [.32 / k, .5 / k, .185 / k]; q.kat = (S[0] - zemin(this.type)) / k; u.body.add(o); o.rotation.set(0, 0, 0); o.position.set(.37, S[0] - q.rig.hip * k, S[1]); o.userData.gnd = null; pose(o, 1, 0, 'drive'); }
-    const q = this.sat.userData; q.setLod(d < 9 ? 0 : d < 24 ? 1 : 2); q.steer = damp(q.steer || 0, clamp(-(this.sa || 0) * -2.6, -1.5, 1.5), 12, dt); u.sr.rotation.z = q.steer; if (d > 34 && !me) return; q.gas = this.thr; q.shake = clamp(this.speed / 40); if (me) { q.gz = clamp(angDiff(G.yaw - this.h), -1, 1) * .45; } pose(this.sat, dt, this.vf * .0, 'drive');
+    const u = this.o.userData, P = G.player, me = P?.car === this, C = G.cam.position, d = hyp(this.x - C.x, this.z - C.z), want = (this.o.visible = me || d > (this.s.L > 4 ? 0 : 2.3) || C.y > this.y + 2.6, u.setLod(me || d < 22 ? 0 : d < 60 ? 1 : 2), true) && (me || this.driver && this.driver !== 'player' && d < (this.s.iki ? 125 : 62)); if (this.sat && (!want || (me ? this.sat !== P.o : this.sat === P.o))) this.unseat(); if (!want) return;
+    if (!this.sat) { const o = this.sat = me ? P.o : human(this.type === 'police' ? 'polis' : this.face ||= undefined), q = o.userData, k = o.scale.x, S = SEAT[this.type]; o.visible = true; if (this.s.iki) { u.body.add(o); o.rotation.set(0, 0, 0); o.position.set(0, S[0] - q.rig.hip * k, S[1]); q.gnd = null; q.gz = 0; q.moto = { gl: new T.Vector3(), gr: new T.Vector3(), p: [PEG[0] / k, (PEG[1] - S[0]) / k, (PEG[2] - S[1]) / k], y: -S[0] / k, dur: 0, e: 0, a: 0 }; kaskTak(o); this.tut(0); pose(o, 1, 0, 'motor'); } else { q.wheel = [.32 / k, .5 / k, .185 / k]; q.kat = (S[0] - zemin(this.type)) / k; u.body.add(o); o.rotation.set(0, 0, 0); o.position.set(.37, S[0] - q.rig.hip * k, S[1]); o.userData.gnd = null; pose(o, 1, 0, 'drive'); } }
+    const q = this.sat.userData; q.setLod(d < 9 ? 0 : d < 24 ? 1 : 2); if (this.s.iki) { if (d > 45) return; this.tut(dt); q.shake = clamp(this.speed / 40); return pose(this.sat, dt, 0, 'motor'); } q.steer = damp(q.steer || 0, clamp(-(this.sa || 0) * -2.6, -1.5, 1.5), 12, dt); u.sr.rotation.z = q.steer; if (d > 34 && !me) return; q.gas = this.thr; q.shake = clamp(this.speed / 40); if (me) { q.gz = clamp(angDiff(G.yaw - this.h), -1, 1) * .45; } pose(this.sat, dt, this.vf * .0, 'drive');
   }
-  unseat() { const o = this.sat; if (!o) return; this.sat = null; o.removeFromParent(); if (o === G.player.o) { o.userData.gz = undefined; G.scene.add(o); o.userData.lh = null; } else o.userData.dispose(); }
+  tut(dt) { const o = this.sat, k = o.scale.x, S = SEAT.motor, m = o.userData.moto; for (const [s, v] of [[1, m.gl], [-1, m.gr]]) { tutamak(s, this.gid || 0, v); v.y -= S[0]; v.z -= S[1]; v.divideScalar(k); } const v = Math.abs(this.vf); m.dur = damp(m.dur, v < 1.6 && !this.air ? 1 : 0, 9, dt); m.e = damp(m.e, clamp((v - 10) / 30), 3, dt); m.a = this.gid || 0; }
+  unseat() { const o = this.sat; if (!o) return; this.sat = null; o.removeFromParent(); kaskCikar(o); if (o === G.player.o) { o.userData.gz = undefined; G.scene.add(o); o.userData.lh = null; } else o.userData.dispose(); }
   // yapay zekâ sürüşü
   driveTo(tx, tz, v, dt) {
     if (this.rev > 0) { this.rev -= dt; this.thr = -.8; this.steer = -this.rs; this.hb = false; return; }
@@ -194,13 +203,13 @@ function visible(x, z) { const dx = x - G.cam.position.x, dz = z - G.cam.positio
 function spawnEdge(r0, r1) {
   const P = G.player, A = edgesNear(P.x, P.z, r1).filter(e => e.L > 26); if (!A.length) return null;
   for (let k = 0; k < 30; k++) { const e = pick(A); if (e.c === 'service' || e.k || Math.random() > e.w / 6.4) continue; const d = e.o || Math.random() < .5 ? 1 : -1, t = rnd(.15, .8) * e.L, q = at(e, d, t), l = lanes(e, d), lk = Math.random(), o = l[Math.min(l.length - 1, lk * l.length | 0)], x = q.x - q.dz * o, z = q.z + q.dx * o, D = hyp(x - P.x, z - P.z); if (D < r0 || D > r1 || !inMap(x, z, 6) || (D < 120 && visible(x, z) && !blocked(G.cam.position.x, G.cam.position.z, x, z)) || G.cars.some(c => hyp(c.x - x, c.z - z) < 11) || hit(x, z, 1)) continue; return { x, z, h: Math.atan2(q.dx, q.dz), nav: { e, d }, lk }; } return null; }
-const MIX = ['sedan', 'sedan', 'klasik', 'klasik', 'taxi', 'sport', 'pickup', 'van', 'sedan', 'klasik', 'van', 'police'];
+const MIX = ['motor', 'motor', 'sedan', 'sedan', 'klasik', 'klasik', 'taxi', 'sport', 'pickup', 'van', 'sedan', 'klasik', 'van', 'police'];
 let spT = 0;
 function spawner(dt) {
   spT -= dt; if (spT > 0) return; spT = .25; const P = G.player; G.cam.getWorldDirection(camDir); let tr = 0;
   for (const c of [...G.cars]) { const d = hyp(c.x - P.x, c.z - P.z); if (c.keep || c === P.car) continue; if (c.driver === 'npc') tr++; const lim = c.spot ? 150 : 190; if (d > lim || ((c.bozuk || c.sink > 5) && d > 60 && !visible(c.x, c.z))) c.remove(); }
   if (!G.noSpawn) for (let k = 0; k < 2 && tr < G.traffic; k++) { const e = spawnEdge(G.boot ? 25 : 60, 165); if (!e) break; const c = new Car(e.nav.e.w > 5 && e.nav.e.L > 45 && Math.random() < .3 ? (Math.random() < .42 && G.cars.filter(c => c.type === 'otobus').length < 3 ? 'otobus' : 'dolmus') : pick(ready('polis') ? MIX : MIX.slice(0, -1)), e.x, e.z, e.h); c.driver = 'npc'; c.nav = e.nav; c.lk = e.lk; c.vx = Math.sin(e.h) * 8; c.vz = Math.cos(e.h) * 8; tr++; }
-  for (const s of world.parking) { if (s.car || s.used) continue; const d = hyp(s.x - P.x, s.z - P.z); if (d < 125 && (d > 60 || G.boot) && G.cars.length < 46 && !G.cars.some(c => hyp(c.x - s.x, c.z - s.z) < 6)) { s.type ||= s.t || pick(MIX.slice(0, 11)); s.color ||= pick(PAINT); const c = new Car(s.type, s.x, s.z, s.h, s.type === 'taxi' || s.t ? null : s.color); c.spot = s; s.car = c; } }
+  for (const s of world.parking) { if (s.car || s.used) continue; const d = hyp(s.x - P.x, s.z - P.z); if (d < 125 && (d > 60 || G.boot) && G.cars.length < 46 && !G.cars.some(c => hyp(c.x - s.x, c.z - s.z) < 6)) { s.type ||= s.t || pick(MIX.slice(0, 13)); s.color ||= pick(PAINT); const c = new Car(s.type, s.x, s.z, s.h, s.type === 'taxi' || s.t ? null : s.color); c.spot = s; s.car = c; } }
   for (const p of [...G.peds]) if (!p.stay) { const d = hyp(p.x - P.x, p.z - P.z); if (d > 95) p.remove(); }
   for (let k = 0; k < 8 && G.peds.length < G.crowd; k++) { const a = Math.random() * 7, r = rnd(G.boot ? 8 : 38, 85), x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r; const yp = pedNear(x, z, 16), A = yp.length && Math.random() < .75 ? yp : edgesNear(x, z, 26); if (!A.length) continue; const e = pick(A); if (!e.ped && (e.c === 'service' || e.L < 24 || e.k)) continue; const q0 = proj(e, x, z), q = at(e, 1, clamp(q0.t, 6, e.L - 6)), o = e.ped ? rnd(-2.6, 2.6) : (Math.random() < .5 ? -1 : 1) * (e.w + 1.8), px = q.x - q.dz * o, pz = q.z + q.dx * o; if (!inMap(px, pz, 4) || cls(px, pz) === 0 || hit(px, pz, .5) || (!G.boot && visible(px, pz) && hyp(px - P.x, pz - P.z) < 60 && !blocked(G.cam.position.x, G.cam.position.z, px, pz))) continue; new Ped(px, pz); }
 }

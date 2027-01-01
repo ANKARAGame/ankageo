@@ -21,6 +21,7 @@ Kurulum gerekmez. Bilgisayarda klavye ve fareyle, telefonda dokunmatik düğmele
 | H, R, C | Korna, radyo, kamera |
 | M | Harita, duraklat |
 | Haritada tıklama | İşaret koy ya da kaldır |
+| Haritada beyaz ok | Elinde iş yokken o semte ışınlan |
 
 ## Kendi bilgisayarında çalıştırma
 
@@ -45,6 +46,7 @@ Bu lisans harita verisini, insan modellerini, dokuları, yazı tipini ve three.j
 Oyunda kullanılan açık kaynakların tam listesi ve şartları [LISANSLAR.txt](LISANSLAR.txt) dosyasında ve oyunun içindeki "Kaynaklar ve lisanslar" ekranında.
 
 - Harita verisi © [OpenStreetMap katkıcıları](https://www.openstreetmap.org/copyright) ve [Overture Maps Foundation](https://overturemaps.org). `harita/` klasöründeki türetilmiş harita [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ile paylaşılır.
+- Ağaçların yerleri ve boyları: Meta ve World Resources Institute, [High Resolution Canopy Height Maps v2](https://registry.opendata.aws/dataforgood-fb-forests/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - 3D motoru: [three.js](https://threejs.org), MIT lisansı ([metni](vendor/LICENSE-three.txt)).
 - İnsan modelleri ([MakeHuman](http://www.makehumancommunity.org) ve topluluğu) ile [Poly Haven](https://polyhaven.com/license) dokuları: CC0 1.0.
 

@@ -72,7 +72,7 @@ function tear(c, k, up = 1) {
 function drop(i) { const p = loose[i]; p.o.removeFromParent(); loose.splice(i, 1); }
 // v: çarpma hızı (m/sn), px/pz: dünya konumu
 export function smash(c, v, px, pz) {
-  const k0 = clamp((v - 3.2) / 17, 0, .7); if (k0 <= 0 || c.dead) return; const D = c.dmg || start(c), U = D.U, s = Math.sin(c.h), n = Math.cos(c.h), dx = px - c.x, dz = pz - c.z, lx = dx * n - dz * s, lz = dx * s + dz * n, L = c.s.L, w = c.s.w, end = Math.abs(lz) > L - w * .62;
+  const k0 = clamp((v - 3.2) / 17, 0, .7); if (k0 <= 0 || c.dead || c.s.iki) return; const D = c.dmg || start(c), U = D.U, s = Math.sin(c.h), n = Math.cos(c.h), dx = px - c.x, dz = pz - c.z, lx = dx * n - dz * s, lz = dx * s + dz * n, L = c.s.L, w = c.s.w, end = Math.abs(lz) > L - w * .62;
   const kd = c.s.mass > 3 || c.type === 'ankageo' ? k0 * .5 : k0; if (end) { const a = lz > 0 ? 0 : 2, q = clamp(lx / w, -1, 1); D.f[a] = Math.min(1, D.f[a] + kd * (.75 + q * .5)); D.f[a + 1] = Math.min(1, D.f[a + 1] + kd * (.75 - q * .5)); const m = Math.max(D.f[a], D.f[a + 1]), b = a ? 6 : 5, h = a ? 2 : 1; if (m > .2) open(c, b); if (m > .52) tear(c, b); if (m > .3) open(c, h); if (m > .8) tear(c, h); if (m > .28) glass(c, a ? 1 : 0, a && m > .7 ? 1 : Math.min(.95, m * 1.1), px, pz); }
   else { const a = lx > 0 ? 0 : 1, k = a + 3; D.s[a] = Math.min(1, D.s[a] + kd * 1.1); if (lz > L * .35) D.f[a] = Math.min(1, D.f[a] + kd * .5); else if (lz < -L * .35) D.f[2 + a] = Math.min(1, D.f[2 + a] + kd * .5); if (D.s[a] > .3) open(c, k); if (D.s[a] > .85) tear(c, k); if (D.s[a] > .34) glass(c, 2 + a, 1, px, pz); if (D.s[a] > .12 && c.o.userData.decal) c.o.userData.decal[a].visible = false; }
   U.uDa.value.fromArray(D.f); U.uDb.value.fromArray(D.s);

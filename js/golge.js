@@ -23,7 +23,8 @@ export function golgeOnbellek(renderer, scene, sun, surum) {
       o.quaternion.copy(c.quaternion); o.position.copy(TS).applyQuaternion(c.quaternion); o.left = o.bottom = -R; o.right = o.top = R; o.near = c.near; o.far = c.far + pay; o.coordinateSystem = c.coordinateSystem; o._reversedDepth = c._reversedDepth; o.updateProjectionMatrix(); o.updateMatrixWorld(); sh._updateMatrix(o, sh._matrices[i], sh._frustums[i], sh._viewports[i]); k.imza = imza(i);
     }
   }
-  sm.render = function (lights, sc, cam) {
+  sm.render = function (lights, sc, cam) { const mk = cam.layers.mask; cam.layers.enable(1); try { ciz(lights, sc, cam); } finally { cam.layers.mask = mk; } }; // örtülüp gizlenenler de gölge düşürür
+  const ciz = function (lights, sc, cam) {
     if (sm.enabled === false || !sm.autoUpdate && !sm.needsUpdate) return;
     if (sc !== scene || !lights.includes(sun)) return asil.call(sm, lights, sc, cam);
     duran.children.length = oynar.children.length = 0; for (const o of scene.children) if (o.visible) (o.layers.mask & 2 && !o.userData.oynar ? duran : oynar).children.push(o);
@@ -37,5 +38,5 @@ export function golgeOnbellek(renderer, scene, sun, surum) {
   };
   return { sifirla() { K[0].R = K[1].R = 0; }, get tam() { return tam; }, get kare() { return kare; } };
 }
-// zayıf ekran kartında gölge kenarı beş yerine tek örnekle yumuşatılır
-export function hafifGolge() { const a = T.ShaderChunk.shadowmap_pars_fragment, b = a.replace(/float phi = interleavedGradientNoise[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, 'shadow = texture( shadowMap, shadowCoord.xyz );'); if (b === a) console.warn('gölge sadeleşmedi'); T.ShaderChunk.shadowmap_pars_fragment = b; }
+// zayıf ekran kartında gölge kenarı Düşük ve Orta'da beş yerine tek örnekle, Yüksek'te (radius < 1.5) sekiz örnekle yumuşatılır; daha geniş yayınca korkuluk gibi ince gölgeler kayboluyor
+export function hafifGolge() { const a = T.ShaderChunk.shadowmap_pars_fragment, b = a.replace(/float phi = interleavedGradientNoise[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, 'if(shadowRadius<1.5){shadow=0.;float phi=interleavedGradientNoise(gl_FragCoord.xy)*PI2;for(int i=0;i<8;i++)shadow+=texture(shadowMap,vec3(shadowCoord.xy+vogelDiskSample(i,8,phi)*radius,shadowCoord.z));shadow*=.125;}else shadow=texture(shadowMap,shadowCoord.xyz);'); if (b === a) console.warn('gölge sadeleşmedi'); T.ShaderChunk.shadowmap_pars_fragment = b; }
