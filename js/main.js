@@ -17,7 +17,7 @@ import { KAR, makeYagis } from './kis.js';
 import { makeIsin, inisYeri, YERLER } from './isin.js';
 const { G } = Sim, S = M.S, $ = i => document.getElementById(i), KEY = 'ankageo-1', touch = matchMedia('(pointer:coarse)').matches;
 const ACILIS_INISI = true; // oyun başlarken kamera tepeden sıçrayarak iner; false yapılınca oyun doğrudan başlar
-let isin, uzakta = false, derlenen = 0, zayif = false, golge, post, probe, grass, yagis, level = 1, manualQ = false, renderer, scene, cam, sky, hour = 15.6, dayT = 0, fixH = null, state = 'load', yaw = -PI / 2, pitch = .16, idle = 9, camD = 6.4, zoom = 0, t0 = 0, endT = 0, qual = 1, saved = null, locked = false, noLock = false;
+let isin, derlenen = 0, zayif = false, golge, post, probe, grass, yagis, level = 1, manualQ = false, renderer, scene, cam, sky, hour = 15.6, dayT = 0, fixH = null, state = 'load', yaw = -PI / 2, pitch = .16, idle = 9, camD = 6.4, zoom = 0, t0 = 0, endT = 0, qual = 1, saved = null, locked = false, noLock = false;
 const K = new Set(), I = { thr: 0, steer: 0, jump: false }, tc = { x: 0, y: 0, thr: 0, hb: false };
 try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { }
 function save() { try { const P = G.player; localStorage.setItem(KEY, JSON.stringify({ money: G.money, istat: S.istat, ilk: S.ilk, is: M.kaydet(), x: P.x, z: P.z, h: P.h, hp: P.car.hp, radio: A.radio.i, mute: A.muted, gfx: manualQ ? level : null, kis: KAR.x, isaret: Y.yol.hedef && [Y.yol.hedef.x, Y.yol.hedef.z] })); } catch { } }
@@ -74,13 +74,14 @@ function menuKam() { const P = G.player, a = P.h + 2.45 + t0 * .07, dar = innerW
 /* ---------- ışınlanma ---------- */
 let menuden = false;
 function isinKur() {
-  const hizli = () => { const q = QL[level]; sky.sun.shadow.camera.far = q.sf; cam.far = q.view; scene.fog.density = q.fog * (KAR.x ? 1.3 : 1); W.world.farD = q.far; renderer.toneMappingExposure = 1.14; };
+  const hizli = () => { const q = QL[level]; sky.sun.shadow.camera.far = q.sf; cam.far = q.view; scene.fog.density = q.fog * (KAR.x ? 1.3 : 1); W.world.farD = q.far; };
   isin = makeIsin({ cam, derlenen: () => derlenen, ses: () => G.sfx('swing'), yazi: t => { $('semt').hidden = !t; if (t) $('semtt').textContent = t; },
-    // h: kameranın yüksekliği. Tepeden bakarken sis incelir, gölge yere kadar uzanır; uzak görünümde yalnız 3. katman (sade şehir) çizilir
-    gorunum(h, uzak, yay) { if (yay) { scene.fog.density = Math.min(QL[level].fog * (KAR.x ? 1.3 : 1), .2 / h); if (!uzakta) return; } uzakta = !!uzak; W.world.uzak.tam(uzakta); renderer.shadowMap.autoUpdate = !uzakta; cam.layers.set(uzakta ? 3 : 0); golge.sifirla(); if (h === null) return hizli(); W.world.farD = Math.max(QL[level].far, 480); scene.fog.density = Math.min(QL[level].fog, .2 / h); renderer.toneMappingExposure = uzakta ? .74 : 1.14; if (!uzakta) sky.sun.shadow.camera.far = h + 30; },
+    // h: kameranın yüksekliği. Tepeden bakarken sis incelir, gölge yere kadar uzanır
+    gorunum(h, yay) { if (h !== null) scene.fog.density = Math.min(QL[level].fog * (KAR.x ? 1.3 : 1), .2 / h); if (yay) return; golge.sifirla(); if (h === null) return hizli(); W.world.farD = Math.max(QL[level].far, 480); sky.sun.shadow.camera.far = h + 30; },
     oyuncu: dt => camera(dt), uzaklik: () => QL[level].view, hedef(v) { const P = G.player, c = P.car; v.set(P.x, c.y + 1.5, P.z); },
-    // ekrandaki son görüntü üstte kalıp erir, altında yeni görünüm çizilir
-    ert() { draw(); const e = $('ert'), c = renderer.domElement; e.width = c.width; e.height = c.height; e.getContext('2d').drawImage(c, 0, 0); e.getAnimations().forEach(a => a.cancel()); e.hidden = false; e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 340, easing: 'ease-in-out' }).onfinish = () => { e.hidden = true; e.width = e.height = 1; }; },
+    // ekrandaki son görüntü üstte kalır, altında yeni görünüm hazırlanır; sonra üstteki erir
+    ert() { draw(); const e = $('ert'), c = renderer.domElement; e.width = c.width; e.height = c.height; e.getContext('2d').drawImage(c, 0, 0); e.getAnimations().forEach(a => a.cancel()); e.hidden = false; },
+    erit() { const e = $('ert'); e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480, easing: 'ease-in-out' }).onfinish = () => { e.hidden = true; e.width = e.height = 1; }; },
     isit() { renderer.setScissor(0, 0, 16, 16); renderer.setScissorTest(true); try { draw(); } finally { renderer.setScissorTest(false); } } });
 }
 const isinEngel = () => S.is ? 'Önce elindeki işi bitir' : G.player.car.bozuk || G.player.car.sink ? 'Şu an ışınlanamazsın' : '';
@@ -131,7 +132,7 @@ function duzCiz() {
   if (zayif && renderer.getPixelRatio() < devicePixelRatio - .02 && !duz.scissorTest) { keskin ||= keskinKur(renderer); return keskin(duz.texture, level ? .12 : .17); }
   const f = renderer.properties.get(duz).__webglFramebuffer; renderer.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.disable(gl.SCISSOR_TEST); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
 }
-let isindi = false, ort = null; function draw() { if (isindi) yeniler(); const F = G.player.car; const c = cam.position; yagis(cam, G.time, level, renderer.domElement.height, !!KAR.x && !W.altta(c.x, c.z, c.y)); if (level === 2) grass ||= makeGrass(renderer, scene); probe(tmpV.set(F.x, F.y + 1.1, F.z), level === 2); grass?.(F, cam, W.world.wind.value, level === 2 && !KAR.x && !uzakta); if (!uzakta) ort?.(cam); if (level < 2) { duzCiz(); } else post.render(scene, cam, { ao: level === 2, shafts: !KAR.x, exp: renderer.toneMappingExposure, sun: sky.dir, night: sky.night, time: G.time }); }
+let isindi = false, ort = null; function draw() { if (isindi) yeniler(); const F = G.player.car; const c = cam.position; yagis(cam, G.time, level, renderer.domElement.height, !!KAR.x && !W.altta(c.x, c.z, c.y)); if (level === 2) grass ||= makeGrass(renderer, scene); probe(tmpV.set(F.x, F.y + 1.1, F.z), level === 2); grass?.(F, cam, W.world.wind.value, level === 2 && !KAR.x); ort?.(cam); if (level < 2) { duzCiz(); } else post.render(scene, cam, { ao: level === 2, shafts: !KAR.x, exp: renderer.toneMappingExposure, sun: sky.dir, night: sky.night, time: G.time }); }
 // zayıf kartta Orta ekranın kendi noktasıyla, Düşük onun yüzde 72'siyle çizilir; aradaki yumuşama keskinleştirmeyle kapanır
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, (zayif && level === 1 ? 1 : QL[level].px[0]) * (touch && !level ? 1.6 : 1)) * (zayif && !level ? .72 : QL[level].px[1]) * qual); renderer.setSize(w, h, false); post.size(renderer.domElement.width, renderer.domElement.height); cam.aspect = w / h; cam.updateProjectionMatrix(); if (G.points) G.points.material.uniforms.k.value = renderer.domElement.height * .9; if (state === 'pause') { fitMap(); H.drawBig(); } }
 
@@ -198,7 +199,7 @@ let camB = null; let last = 0, hudT = 0, sv = 0;
 function hint() { const c = G.player.car, key = (k, t) => { oneri = 'Key' + k; return touch ? t : `${k}  ${t}`; }; oneri = ''; if (state !== 'play') return ''; if (S.teklif) return key('E', `İş al: ${S.teklif.ad}`); if (c.speed < 1 && c.hp < 90 && !c.bozuk) return key('F', `Aracı onar: ${H.lira(bedel())}`); if (!touch && !S.is && c.speed < 1 && !S.ilk) return key('T', 'Telefonla iş al'); return ''; }
 function frame(dt) {
   if (state === 'menu') { t0 += dt; menuKam(); Sim.step(dt, NOI); }
-  else if (state === 'isin') { const yer = !uzakta; if (!isin.step(dt) && state === 'isin') { if (menuden) { t0 += dt; menuKam(); } else camera(dt); } if (yer && !uzakta) Sim.step(dt, NOI); H.step(dt, ''); }
+  else if (state === 'isin') { if (!isin.step(dt) && state === 'isin') { if (menuden) { t0 += dt; menuKam(); } else camera(dt); } Sim.step(dt, NOI); H.step(dt, ''); }
   else if (state === 'play' && !W.world.hazir(G.player.x, G.player.z)) { yolla(G.player.x, G.player.z).then(() => { state = 'play'; }); return; }
   else if (state === 'play' || state === 'over') { input(); dayT += dt; const sub = Math.ceil(dt / .024); for (let i = 0; i < sub; i++) { Sim.step(dt / sub, state === 'play' ? I : NOI); if (S.is) M.gec(); } G.dt = dt; M.step(dt); Y.step(); camera(dt); if (state === 'over') { endT -= dt; if (endT < 0 && state === 'over') { state = 'bekle'; cekici(); } } H.step(dt, hint()); if (touch) dugmeler(); if (state === 'play') ipuclari(dt); hudT += dt; if (hudT > .05) { hudT = 0; H.drawMini(yaw); } sv += dt; if (sv > 15) { sv = 0; save(); } }
   W.tickLights(dt); G.night = sky.night; hour = fixH ?? 13 + 2.7 * Math.sin(1.25 + dayT * .0045); W.world.update(G.time, dt, sky.night); { const F = [{ x: G.player.x, z: G.player.z, r: 9 }]; for (const c of G.cars) if (Math.abs(c.vf) > 1) F.push({ x: c.x, z: c.z, r: 6 }); W.world.birds?.(dt, G.time, G.player, F); } sky.update(hour, G.time, state === 'menu' || state === 'isin' ? cam.position : new T.Vector3(G.player.x + Math.sin(yaw) * 28, G.player.y, G.player.z + Math.cos(yaw) * 28));
@@ -219,5 +220,5 @@ function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; sureSay(raw); if (state === 'pause' || state === 'isler' || state === 'sonuc' || state === 'bekle' || window.__manual) { if (state !== 'play') A.step(raw, state); return; } const dt = clamp(raw, .001, .06); frame(dt); draw();
   if (state !== 'isin') denetle(raw); else sureK = 0;
 }
-window.__game = { ORT, isinla, YERLER, get isin() { return isin; }, get uzakta() { return uzakta; }, G, S, M, W, Sim, H, Y, get cam() { return cam; }, set hour(v) { fixH = v; }, get hour() { return hour; }, set yaw(v) { yaw = v; idle = 0; }, set pitch(v) { pitch = v; }, get state() { return state; }, get golge() { return golge; }, get zayif() { return zayif; }, get qual() { return qual; }, frame, draw, set level(v) { level = v; applyQ(); }, info: () => renderer.info.render, I, K, act, panel, sec, serit };
+window.__game = { ORT, isinla, YERLER, get isin() { return isin; }, G, S, M, W, Sim, H, Y, get cam() { return cam; }, set hour(v) { fixH = v; }, get hour() { return hour; }, set yaw(v) { yaw = v; idle = 0; }, set pitch(v) { pitch = v; }, get state() { return state; }, get golge() { return golge; }, get zayif() { return zayif; }, get qual() { return qual; }, frame, draw, set level(v) { level = v; applyQ(); }, info: () => renderer.info.render, I, K, act, panel, sec, serit };
 boot();
